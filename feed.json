@@ -1,0 +1,79 @@
+{
+  "title": "Venture",
+  "subtitle": "December QC",
+  "ratio": "0.5625",
+  "groups": {
+    "cullinan": "Grey Cullinan",
+    "garage": "Garage walk"
+  },
+  "order": [
+    "cullinan",
+    "garage"
+  ],
+  "items": [
+    {
+      "id": "beige-05-g29-v2",
+      "group": "cullinan",
+      "title": "Cullinan boot opening",
+      "tag": "Version 2",
+      "meta": [
+        "Shot 05",
+        "Dreamina G29"
+      ],
+      "short": "05",
+      "kind": "video",
+      "w": 1080,
+      "h": 1920,
+      "dur": 4.5,
+      "audio": false
+    },
+    {
+      "id": "beige-38-cullinan-g28-v1",
+      "group": "cullinan",
+      "title": "VENTURE bag at the bonnet",
+      "tag": "Version 1",
+      "meta": [
+        "Shot 38",
+        "Dreamina G28"
+      ],
+      "short": "38",
+      "kind": "video",
+      "w": 1080,
+      "h": 1920,
+      "dur": 4.916667,
+      "audio": false
+    },
+    {
+      "id": "beige-39-cullinan-g28-v1",
+      "group": "cullinan",
+      "title": "Duo at the Cullinan grille",
+      "tag": "Version 1",
+      "meta": [
+        "Shot 39",
+        "Dreamina G28"
+      ],
+      "short": "39",
+      "kind": "video",
+      "w": 1080,
+      "h": 1920,
+      "dur": 4.083333,
+      "audio": false
+    },
+    {
+      "id": "beige-25-g27-v4",
+      "group": "garage",
+      "title": "Side-on garage walk",
+      "tag": "Version 4",
+      "meta": [
+        "Shot 25",
+        "Dreamina G27"
+      ],
+      "short": "25",
+      "kind": "video",
+      "w": 1080,
+      "h": 1920,
+      "dur": 6.208333,
+      "audio": false
+    }
+  ]
+}

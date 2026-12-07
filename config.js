@@ -1,0 +1,1 @@
+const CONFIG={"key": "tiktokreview:venture-cullinan-december", "store": "https://textdb.dev/api/data/venture-cullinan-december-b83b92d0e33b13f889d8", "feedbackStore": "https://textdb.dev/api/data/vqc-5f7b8a6653f3ca07e158"};

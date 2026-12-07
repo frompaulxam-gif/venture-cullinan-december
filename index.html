@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Review</title>
+<style>
+/* Layout: one phone-width column of full-height snapping slides; overlays for type chips (top), caption (bottom left), vote rail (right). */
+:root{
+  --bg:#000; --ink:#f4f3f0; --mute:rgba(244,243,240,.62); --faint:rgba(244,243,240,.14);
+  --glass:rgba(20,20,20,.46); --line:rgba(255,255,255,.16);
+  --keep:#f4f3f0; --del:#ff4d3d; --super:#ffc93c;
+  --font:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
+  --caption-bottom:70px; --rail-bottom:18px;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.35 var(--font);overflow:hidden;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:3px;border-radius:12px}
+
+.app{position:relative;height:100%;max-width:min(100vw,calc(100dvh * var(--ar,0.5625) + 1px));margin:0 auto}
+@media (min-width:700px){.app{box-shadow:0 0 0 1px var(--faint)}}
+
+/* feed */
+.feed{height:100%;overflow-y:scroll;scroll-snap-type:y mandatory;scrollbar-width:none;overscroll-behavior:contain;overflow-anchor:none}
+.feed::-webkit-scrollbar{display:none}
+.feed.is-picking{overflow-y:hidden;scroll-snap-type:none}
+.slide{position:relative;height:100%;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden;background:#000}
+.slide img,.slide video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.slide video{opacity:0;transition:opacity .18s linear}
+.slide video.on{opacity:1}
+.shade{position:absolute;inset:auto 0 0;height:42%;background:linear-gradient(transparent,rgba(0,0,0,.62));pointer-events:none}
+.shade.top{inset:0 0 auto;height:22%;background:linear-gradient(rgba(0,0,0,.55),transparent)}
+
+/* top bar */
+.top{position:absolute;inset:0 0 auto;z-index:5;padding:calc(var(--st) + 10px) 0 0;pointer-events:none}
+.row1{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 max(14px,env(safe-area-inset-left,0px)) 0 max(14px,env(safe-area-inset-right,0px));pointer-events:auto}
+.brand{font-weight:700;letter-spacing:.14em;font-size:12px;text-transform:uppercase}
+.brand span{color:var(--mute);font-weight:500;letter-spacing:.06em}
+.count{font-variant-numeric:tabular-nums;font-size:13px;color:var(--mute)}
+.count b{color:var(--ink);font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 12px;border-radius:999px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);font-size:13px;font-weight:600}
+.top-actions{display:flex;align-items:center;gap:6px;flex:none}
+.view-toggle{height:44px;color:var(--ink);text-decoration:none;white-space:nowrap}
+.view-toggle[aria-busy="true"]{opacity:.65}
+.pill:disabled{opacity:.5}
+@media (max-width:360px){.brand span{display:none}}
+html[data-view="accepted"] .vote-action,
+html[data-view="accepted"] .picks-total,
+html[data-view="accepted"] .review-only{display:none}
+.feed-message{display:grid;min-height:100%;align-content:center;justify-items:center;gap:12px;padding:32px 24px;text-align:center}
+.feed-message p{margin:0;font-size:16px;font-weight:600}
+.feed-message a{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+.bar{height:2px;margin:10px 14px 0;background:var(--faint);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ink);transition:width .3s var(--ease)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 4px;scrollbar-width:none;pointer-events:auto;scroll-padding:14px}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:40px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:500;white-space:nowrap;background:rgba(20,20,20,.38);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);color:var(--mute);transition:background .2s,color .2s,border-color .2s}
+.chip small{font-variant-numeric:tabular-nums;opacity:.7;margin-left:5px}
+.chip[aria-current="true"]{background:var(--ink);color:#000;border-color:var(--ink)}
+.chip.done:not([aria-current="true"]){color:var(--ink)}
+
+/* caption */
+.cap{position:absolute;left:max(14px,env(safe-area-inset-left,0px));right:96px;bottom:calc(var(--sb) + var(--caption-bottom));z-index:4;pointer-events:none}
+.cap .type{font-size:22px;font-weight:700;letter-spacing:-.01em;line-height:1.1;text-wrap:balance}
+.cap .meta{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--mute)}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;font-weight:600;font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;background:var(--ink);color:#000}
+.tag.m{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+
+/* Per-version feedback */
+.feedback-tools{position:absolute;left:max(14px,env(safe-area-inset-left,0px));right:96px;bottom:calc(var(--sb) + 15px);z-index:6;display:flex;gap:6px}
+.feedback-tools button{min-height:44px;display:inline-flex;align-items:center;gap:4px;padding:0 9px;white-space:nowrap;border-radius:10px;border:1px solid rgba(255,255,255,.28);background:rgba(17,17,17,.9);color:var(--ink);font-size:12px;font-weight:650}
+.feedback-tools button:disabled{opacity:.55}
+.feedback-tools button:active{opacity:.78}
+.feedback-tools #colourBtn[aria-pressed="true"]{background:#e7edf9;color:#172136;border-color:#e7edf9}
+.feedback-tools #colourBtn[aria-pressed="false"] span{display:none}
+.note-dialog{position:fixed;inset:auto 0 var(--keyboard-offset,0px);margin:0 auto;width:min(100%,460px);max-width:none;max-height:min(var(--note-viewport,85dvh),500px);overflow:auto;padding:18px 18px calc(var(--sb) + 15px);background:#151515;color:var(--ink);border:1px solid var(--line);border-radius:18px 18px 0 0}
+.note-dialog::backdrop{background:rgba(0,0,0,.62)}
+.note-dialog h2{margin:0;font-size:19px}
+.note-dialog p{margin:6px 0 12px;color:#c1c1c1;font-size:13px}
+.note-dialog textarea{display:block;width:100%;min-height:92px;max-height:24dvh;resize:vertical;padding:10px 12px;border-radius:10px;border:1px solid #666;background:#242424;color:var(--ink);font:16px/1.4 var(--font)}
+.note-dialog textarea:focus{outline:2px solid #bac7df;outline-offset:1px}
+.note-dialog .note-actions{display:flex;justify-content:flex-end;gap:8px}
+.note-dialog .btn{min-height:44px}
+@media (max-width:294px){:root{--rail-bottom:66px}.feedback-tools{right:14px}.cap{right:74px}}
+
+/* vote rail */
+.rail{position:absolute;right:max(12px,env(safe-area-inset-right,0px));bottom:calc(var(--sb) + var(--rail-bottom));z-index:6;display:flex;flex-direction:column;gap:14px;align-items:center}
+.vb{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11.5px;font-weight:600;letter-spacing:.02em;color:var(--ink)}
+.vb .o{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);transition:transform .16s var(--ease),background .2s,border-color .2s}
+.vb:active .o{transform:scale(.88)}
+.vb svg{width:26px;height:26px;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.vb.keep[aria-pressed="true"] .o{background:var(--keep);color:#000;border-color:var(--keep)}
+.vb.del[aria-pressed="true"] .o{background:var(--del);border-color:var(--del)}
+.vb.sup .o{color:var(--super)}
+.vb.sup[aria-pressed="true"] .o{background:var(--super);border-color:var(--super);color:#000}
+.vb.sup svg{fill:currentColor;stroke-width:1.6}
+.vb.sup[aria-pressed="true"] .o{animation:pop .42s var(--ease)}
+@keyframes pop{0%{transform:scale(.8)}55%{transform:scale(1.14)}100%{transform:scale(1)}}
+.vb.sm .o{width:44px;height:44px}
+.vb.sm svg{width:20px;height:20px;stroke-width:2}
+@media (max-height:550px){.app{max-width:min(100vw,max(300px,calc(100dvh * var(--ar,0.5625))))}.rail{gap:6px}.vb .o{width:44px;height:44px}}
+
+/* stamp */
+.stamp{position:absolute;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none}
+.stamp span{font-size:44px;font-weight:700;letter-spacing:.12em;padding:6px 18px;border:4px solid currentColor;border-radius:12px;transform:rotate(-8deg) scale(1.25);opacity:0}
+.stamp.go span{animation:stamp .62s var(--ease) forwards}
+.stamp.k span{color:var(--keep)} .stamp.d span{color:var(--del)} .stamp.s span{color:var(--super)}
+@keyframes stamp{0%{opacity:0;transform:rotate(-8deg) scale(1.35)}22%{opacity:1;transform:rotate(-8deg) scale(1)}70%{opacity:1}100%{opacity:0;transform:rotate(-8deg) scale(.98)}}
+.badge{position:absolute;top:calc(var(--st) + 118px);left:14px;z-index:4;height:24px;padding:0 9px;border-radius:6px;display:none;align-items:center;font-size:11.5px;font-weight:700;letter-spacing:.08em}
+.badge.k{display:inline-flex;background:var(--keep);color:#000}
+.badge.d{display:inline-flex;background:var(--del);color:#fff}
+.badge.s{display:inline-flex;background:var(--super);color:#000}
+
+/* paused + hint */
+.paused{position:absolute;inset:0;display:grid;place-items:center;z-index:2;pointer-events:none;opacity:0;transition:opacity .15s}
+.paused.show{opacity:1}
+.paused div{width:72px;height:72px;border-radius:50%;background:var(--glass);display:grid;place-items:center;backdrop-filter:blur(10px)}
+.paused svg{width:30px;height:30px;fill:var(--ink);margin-left:4px}
+.toast{position:absolute;left:50%;top:calc(var(--st) + 128px);transform:translate(-50%,-6px);z-index:8;padding:9px 14px;border-radius:999px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);font-size:13px;font-weight:500;opacity:0;transition:opacity .2s,transform .2s var(--ease);pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* sheet */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.open{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;z-index:21;width:min(100vw,560px);max-height:86dvh;transform:translate(-50%,104%);transition:transform .34s var(--ease);background:#111;border-radius:20px 20px 0 0;border:1px solid var(--line);border-bottom:0;display:flex;flex-direction:column}
+.sheet.open{transform:translate(-50%,0)}
+.sheet header{position:relative;padding:10px 18px 12px;border-bottom:1px solid var(--faint)}
+.sheet-close{position:absolute;top:10px;right:14px;min-height:44px;padding:0 6px;font-size:13px;font-weight:600}
+.sheet h2{margin:0;font-size:19px;font-weight:700;letter-spacing:-.01em}
+.sum{display:flex;gap:14px;margin-top:6px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.sum b{color:var(--ink)}
+.sync[hidden]{display:none}
+.sync{margin-top:8px;font-size:12.5px;color:var(--mute);display:flex;align-items:center;gap:7px}
+.dot{width:7px;height:7px;border-radius:50%;background:#7c7c7c}
+.dot.ok{background:#4cd07d}.dot.busy{background:#f2c94c}.dot.err{background:var(--del)}
+.list{overflow-y:auto;padding:6px 18px calc(var(--sb) + 22px)}
+.grp{padding:14px 0 4px;border-bottom:1px solid var(--faint)}
+.grp h3{margin:0 0 9px;font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:10px}
+.grp h3 span{color:var(--mute);font-weight:500;font-variant-numeric:tabular-nums}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:6px;padding-bottom:10px}
+.tile-feedback{position:absolute;top:4px;left:4px;right:4px;display:flex;flex-wrap:wrap;gap:3px;justify-content:flex-start}
+.tile-feedback span{background:#152130;color:#eff4ff;border-radius:3px;padding:1px 4px;font-size:9px;line-height:1.3;font-weight:650}
+.tile-feedback[hidden],.tile-feedback span[hidden]{display:none}
+.th{position:relative;aspect-ratio:var(--ar,0.5625);border-radius:8px;overflow:hidden;background:#222}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th i:empty{display:none}.th i{position:absolute;left:4px;bottom:4px;font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.06em;padding:1px 4px;border-radius:3px;background:var(--ink);color:#000;text-transform:uppercase}
+.th.s{outline:2px solid var(--super);outline-offset:-2px}.th.s i{background:var(--super)}
+.th.d{opacity:.38}.th.d i{background:var(--del);color:#fff}
+.th.u{outline:1px dashed var(--line);outline-offset:-1px}
+.th.u img{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.btn{height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);font-size:13.5px;font-weight:600}
+.btn.solid{background:var(--ink);color:#000;border-color:var(--ink)}
+.name{height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:inherit;font-size:14px;min-width:0;flex:1}
+.fallback{width:100%;height:120px;margin-top:10px;background:#000;color:var(--ink);border:1px solid var(--line);border-radius:8px;font:12px/1.4 ui-monospace,monospace;padding:8px}
+.help{font-size:12px;color:var(--mute);margin-top:12px}
+kbd{font:inherit;font-size:11px;padding:1px 5px;border:1px solid var(--line);border-radius:4px}
+
+@media (prefers-reduced-motion:reduce){*{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="feed" id="feed" aria-label="Items"></div>
+
+  <div class="top">
+    <div class="row1">
+      <div class="brand" id="brand"></div>
+      <div class="top-actions">
+        <a class="pill view-toggle" id="viewToggle" href="?view=accepted">Accepted</a>
+        <button class="pill" id="openSheet" aria-label="Open picks" aria-controls="sheet" aria-expanded="false">Picks <span class="count"><b id="doneN">0</b><span class="picks-total">/<span id="totN">0</span></span></span></button>
+      </div>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="chips" id="chips" role="tablist" aria-label="Groups"></div>
+  </div>
+
+  <div class="rail">
+    <button class="vb sm" id="soundBtn" aria-label="Sound"><span class="o" id="soundIcon"></span><span id="soundLbl">Sound</span></button>
+    <button class="vb sup vote-action" id="supBtn" aria-pressed="false" aria-label="Superlike"><span class="o"><svg viewBox="0 0 24 24"><path d="M12 2.8l2.75 5.95 6.5.73-4.84 4.4 1.33 6.42L12 17.02 6.26 20.3l1.33-6.42-4.84-4.4 6.5-.73z"/></svg></span>Superlike</button>
+    <button class="vb keep vote-action" id="keepBtn" aria-pressed="false" aria-label="Keep"><span class="o"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Keep</button>
+    <button class="vb del vote-action" id="delBtn" aria-pressed="false" aria-label="Delete"><span class="o"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span>Delete</button>
+  </div>
+  <div class="feedback-tools" aria-label="Clip feedback">
+    <button id="noteBtn" type="button" aria-haspopup="dialog" disabled>Add note</button>
+    <button id="colourBtn" type="button" aria-pressed="false" disabled><span aria-hidden="true">✓</span>Colour wrong</button>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<section class="sheet" id="sheet" aria-label="Your picks" aria-hidden="true" inert>
+  <header>
+    <button class="sheet-close" id="closeSheet" type="button">Close</button>
+    <h2>Your picks</h2>
+    <div class="sum"><span><b id="sS" style="color:var(--super)">0</b> super</span><span><b id="sK">0</b> keep</span><span class="review-only"><b id="sD">0</b> delete</span><span class="review-only"><b id="sU">0</b> to go</span></div>
+    <div class="sync" id="clipProgress" hidden></div>
+    <div class="sync"><span class="dot" id="syncDot"></span><span id="syncTxt">Saved on this device</span></div>
+  </header>
+  <div class="list" id="list"></div>
+</section>
+
+<dialog class="note-dialog" id="noteDialog" aria-labelledby="noteHeading" aria-describedby="noteShot notePrivacy">
+  <form id="noteForm">
+    <h2 id="noteHeading">Add note</h2>
+    <p id="noteShot"></p>
+    <textarea id="noteInput" aria-label="Clip note" maxlength="1200" rows="3" autofocus></textarea>
+    <p id="notePrivacy"></p>
+    <div class="note-actions">
+      <button class="btn" id="cancelNote" type="button">Cancel</button>
+      <button class="btn solid" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js?v=1796482864"></script>
+<script src="feedback.js?v=1796482864"></script>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const HAS_CFG=typeof CONFIG!=="undefined";const STORE_KEY=(HAS_CFG&&CONFIG.key)||"tiktokreview:"+location.pathname;
+const acceptedView = new URLSearchParams(location.search).get("view") === "accepted";
+const viewToggle = $("#viewToggle");
+if (acceptedView) {
+  document.documentElement.dataset.view = "accepted";
+  viewToggle.href = location.pathname;
+  viewToggle.textContent = "All clips";
+}
+let acceptedVotes = {};
+const ICON_ON='<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a7.5 7.5 0 010 11"/></svg>';
+const ICON_OFF='<svg viewBox="0 0 24 24"><path d="M4 10v4h3l5 4V6L7 10H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>';
+let act=0,items=[],cats={},order=[],feedTitle="Review",slides=[],cur=-1,muted=true,syncTimer=null,dirty=false;
+let syncTask = null, voteRevision = 0;
+let reviewInteracted=false, pinnedSlide=-1;
+let state={votes:{},name:""};
+try{state={...state,...JSON.parse(localStorage.getItem(STORE_KEY)||"{}")}}catch(e){}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const vote=id=>(acceptedView ? acceptedVotes : state.votes)[id]?.v || "";
+function persist(){try{localStorage.setItem(STORE_KEY,JSON.stringify(state))}catch(e){}}
+
+const feedbackEndpoint = HAS_CFG ? CONFIG.feedbackStore : "";
+const feedback = createReviewFeedback({
+  key: STORE_KEY + ":feedback-v1",
+  endpoint: feedbackEndpoint,
+  onChange(id) {
+    if (items[cur]?.id === id) updateFeedbackControls();
+    const tile = $("#list").querySelector(`.th[data-id="${id}"]`);
+    if (tile) updateTileFeedback(tile);
+  },
+  onSync(id, field, status) {
+    if (items[cur]?.id !== id) return;
+    if (status === "retry") return toast("Saved on this device. Sync will retry.");
+    if (status === "newer") return toast("Loaded newer feedback from the link");
+    if (status === "local") return toast("Saved on this device");
+    if (field === "note") toast("Note saved");
+    else toast(feedback.get(id, field) ? "Colour flagged" : "Colour flag removed");
+  }
+});
+
+function updateFeedbackControls() {
+  const id = items[cur]?.id;
+  const note = $("#noteBtn"), colour = $("#colourBtn");
+  note.disabled = colour.disabled = !id;
+  note.textContent = id && feedback.get(id, "note") ? "Edit note" : "Add note";
+  colour.setAttribute("aria-pressed", Boolean(id && feedback.get(id, "colour")));
+}
+
+function loadActiveFeedback(force = false) {
+  updateFeedbackControls();
+  const id = items[cur]?.id;
+  if (id) void feedback.refresh(id, force);
+}
+
+function updateTileFeedback(tile) {
+  const note = Boolean(feedback.get(tile.dataset.id, "note"));
+  const colour = feedback.get(tile.dataset.id, "colour");
+  tile.querySelector(".tile-note").hidden = !note;
+  tile.querySelector(".tile-colour").hidden = !colour;
+  tile.querySelector(".tile-feedback").hidden = !note && !colour;
+  const states = [note && "Has note", colour && "Colour wrong"].filter(Boolean);
+  tile.setAttribute("aria-label", [tile.dataset.label, ...states].join(", "));
+}
+
+const pickFeedback = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) continue;
+    pickFeedback.unobserve(entry.target);
+    void feedback.refresh(entry.target.dataset.id);
+  }
+}, {root: $("#list"), rootMargin: "100px"});
+
+const noteDialog = $("#noteDialog"), noteInput = $("#noteInput");
+let editing = null;
+function fitNoteDialog() {
+  const viewport = window.visualViewport;
+  if (!noteDialog.open || !viewport) return;
+  noteDialog.style.setProperty("--keyboard-offset", Math.max(0, innerHeight - viewport.height - viewport.offsetTop) + "px");
+  noteDialog.style.setProperty("--note-viewport", Math.floor(viewport.height * .9) + "px");
+}
+window.visualViewport?.addEventListener("resize", fitNoteDialog);
+window.visualViewport?.addEventListener("scroll", fitNoteDialog);
+noteInput.addEventListener("input", () => { if (editing) editing.changed = true; });
+
+$("#noteBtn").onclick = () => {
+  const item = items[cur];
+  if (!item || noteDialog.open) return;
+  reviewInteracted = true;
+  const video = curVideo();
+  const note = feedback.get(item.id, "note");
+  const draft = { id: item.id, changed: false, video: video && !video.paused ? video : null };
+  editing = draft;
+  $("#noteHeading").textContent = note ? "Edit note" : "Add note";
+  $("#noteShot").textContent = [item.title || cats[item.group], item.tag, item.meta?.[0]].filter(Boolean).join(" · ");
+  $("#notePrivacy").textContent = feedbackEndpoint ? "Anyone with this review link can read and edit notes." : "Notes save in this browser.";
+  noteInput.value = note;
+  if (draft.video) draft.video.pause();
+  noteDialog.showModal();
+  fitNoteDialog();
+  noteInput.focus();
+  feedback.refresh(item.id, true).then(() => {
+    if (editing !== draft || draft.changed) return;
+    noteInput.value = feedback.get(item.id, "note");
+    $("#noteHeading").textContent = noteInput.value ? "Edit note" : "Add note";
+  });
+};
+$("#cancelNote").onclick = () => noteDialog.close();
+$("#noteForm").onsubmit = event => {
+  event.preventDefault();
+  if (!editing) return;
+  const note = noteInput.value.trim();
+  feedback.set(editing.id, "note", note);
+  noteDialog.close();
+};
+noteDialog.addEventListener("close", () => {
+  const draft = editing;
+  editing = null;
+  if (draft?.video && items[cur]?.id === draft.id) draft.video.play().catch(() => {});
+  $("#noteBtn").focus({preventScroll:true});
+});
+$("#colourBtn").onclick = () => {
+  const id = items[cur]?.id;
+  if (!id) return;
+  reviewInteracted = true;
+  feedback.set(id, "colour", !feedback.get(id, "colour"));
+};
+
+/* two pooled video elements: one plays, one preloads the next clip */
+const pool=[0,1].map(()=>{const v=document.createElement("video");v.playsInline=true;v.setAttribute("playsinline","");v.setAttribute("webkit-playsinline","");v.muted=true;v.loop=true;v.preload="auto";v.disableRemotePlayback=true;return v});
+
+/* Cache complete MP4s on opening. Only the two players need a live blob URL. */
+const mediaPath=id=>"media/"+encodeURIComponent(id)+".mp4";
+const clipCache=(()=>{
+  const ready=new Set(), queue=new Set(), busy=new Set(), failures=new Map(), listeners=new Map();
+  const memory=new Map(), limit=160*1024*1024;
+  let bytes=0, total=0, disk=null, opening=Promise.resolve(), started=false;
+  const key=id=>new URL(mediaPath(id),document.baseURI).href;
+  const progress=()=>{const el=$("#clipProgress");el.hidden=!total;if(total)el.textContent=ready.size+" of "+total+" videos ready";};
+  function signal(id){for(const done of listeners.get(id)||[])done();listeners.delete(id)}
+  function keepInMemory(id,b){
+    if(b.size>limit)return false;
+    while(bytes+b.size>limit&&memory.size){const k=memory.keys().next().value;bytes-=memory.get(k).size;memory.delete(k);ready.delete(k)}
+    memory.set(id,b);bytes+=b.size;return true;
+  }
+  async function download(id){
+    const url=key(id),r=await fetch(url,{priority:"low"});
+    if(r.status!==200)throw Error("Incomplete video response");
+    const b=await r.blob(), size=Number(r.headers.get("Content-Length"));
+    if(!b.size||(size>0&&b.size!==size))throw Error("Incomplete video");
+    const blob=b.type==="video/mp4"?b:b.slice(0,b.size,"video/mp4");
+    if(disk){try{await disk.put(url,new Response(blob,{headers:{"Content-Type":"video/mp4"}}));ready.add(id);return}catch{}}
+    if(keepInMemory(id,blob))ready.add(id);
+  }
+  function pump(){
+    while(started&&busy.size<3&&queue.size){
+      const id=queue.values().next().value;queue.delete(id);if(ready.has(id)||busy.has(id))continue;
+      busy.add(id);
+      download(id).then(()=>failures.delete(id)).catch(()=>{
+        const n=(failures.get(id)||0)+1;failures.set(id,n);
+        if(n<3)setTimeout(()=>{if(!ready.has(id)&&!busy.has(id)){queue.add(id);pump()}},n*2000);
+      }).finally(()=>{busy.delete(id);signal(id);progress();pump()});
+    }
+  }
+  function start(all,first){
+    const ordered=all.slice(first).concat(all.slice(0,first)).filter(x=>x.kind!=="image");
+    const byURL=new Map(ordered.map(x=>[key(x.id),x.id]));total=ordered.length;ordered.forEach(x=>queue.add(x.id));progress();
+    const prefix="tiktokreview:mp4:"+new URL(".",document.baseURI).pathname+":";
+    const name=prefix+"1796482864";
+    opening=(async()=>{
+      try{
+        disk=await caches.open(name);
+        for(const req of await disk.keys()){const id=byURL.get(req.url);if(id){ready.add(id);queue.delete(id)}}
+        caches.keys().then(names=>Promise.all(names.filter(n=>n.startsWith(prefix)&&n!==name).map(n=>caches.delete(n)))).catch(()=>{});
+      }catch{disk=null}
+      started=true;progress();pump();
+    })();
+  }
+  function prioritise(ids){
+    const head=ids.filter(id=>id&&queue.has(id));if(!head.length)return;
+    const rest=[...queue];queue.clear();for(const id of [...head,...rest])queue.add(id);
+  }
+  async function local(id){
+    if(memory.has(id))return memory.get(id);
+    if(disk&&ready.has(id))try{const hit=await disk.match(key(id));if(hit)return await hit.blob()}catch{}
+    if(ready.delete(id)){queue.add(id);progress();pump()}
+    return null;
+  }
+  function afterDownload(id){
+    if(ready.has(id)||(!busy.has(id)&&!queue.has(id)))return Promise.resolve();
+    return new Promise(done=>{if(!listeners.has(id))listeners.set(id,[]);listeners.get(id).push(done)});
+  }
+  window.addEventListener("online",()=>{for(const id of failures.keys())if(!busy.has(id)&&!ready.has(id))queue.add(id);failures.clear();pump()});
+  return {start,prioritise,local,afterDownload,has:id=>ready.has(id),opened:()=>opening};
+})();
+
+function bindClip(v,id,current){
+  if(v.dataset.id!==id){
+    const ticket=(v._clipTicket||0)+1;v._clipTicket=ticket;v.dataset.id=id;
+    v.pause();v.classList.remove("on");
+    if(v.hasAttribute("src")){v.removeAttribute("src");v.load()}
+    if(v._objectURL){URL.revokeObjectURL(v._objectURL);v._objectURL=null}
+    const attach=blob=>{
+      if(v._clipTicket!==ticket||v.hasAttribute("src"))return;
+      v.src=blob?(v._objectURL=URL.createObjectURL(blob)):mediaPath(id);
+      v.load();v.playbackRate=v.defaultPlaybackRate;
+      if(cur>=0&&curVideo()===v&&items[cur].id===id&&!slides[cur].querySelector(".paused.show")){
+        v.muted=muted;v.play().catch(()=>{});
+      }
+    };
+    v._stream=()=>attach(null);
+    (async()=>{
+      await clipCache.opened();
+      const hit=await clipCache.local(id);
+      if(v._clipTicket!==ticket)return;
+      if(hit){attach(hit);return}
+      if(cur>=0&&curVideo()===v&&items[cur].id===id){attach(null);return}
+      await clipCache.afterDownload(id);
+      if(v._clipTicket===ticket)attach(await clipCache.local(id));
+    })().catch(()=>attach(null));
+  }
+  if(current&&!v.hasAttribute("src")){
+    const ticket=v._clipTicket;
+    // A jump to a clip still downloading can start native streaming immediately.
+    clipCache.opened().then(()=>{if(v._clipTicket===ticket&&!clipCache.has(id))v._stream()});
+  }
+}
+
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),1300)}
+
+function build(){
+  const feed=$("#feed");
+  feed.innerHTML=items.map((it,i)=>`<article class="slide" data-i="${i}">
+    <img src="${it.kind==="image"?"media/"+esc(it.id)+"."+esc(it.ext||"jpg"):"thumbs/"+esc(it.id)+".jpg"}" alt="" decoding="async" loading="${i<3?"eager":"lazy"}">
+    <div class="shade top"></div><div class="shade"></div>
+    <div class="badge" data-badge></div>
+    <div class="stamp"><span></span></div>
+    <div class="paused"><div><svg viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5z"/></svg></div></div>
+    <div class="cap"><div class="type">${esc(it.title||cats[it.group])}</div>
+      <div class="meta">${it.tag?`<span class="tag ${it.tagAlt?"m":""}">${esc(it.tag)}</span>`:""}${(it.meta||[]).map(m=>`<span>${esc(m)}</span>`).join("")}</div></div>
+  </article>`).join("");
+  slides=[...feed.children];
+  $("#chips").innerHTML=order.filter(c=>items.some(x=>x.group===c)).map(c=>`<button class="chip" role="tab" data-cat="${esc(c)}">${esc(cats[c])}<small></small></button>`).join("");
+  $("#totN").textContent=items.length;
+  for (const event of ["pointerdown", "touchstart", "wheel"]) {
+    feed.addEventListener(event, () => { pinnedSlide = -1; }, {passive:true});
+  }
+  feed.addEventListener("scroll", () => {
+    if (pinnedSlide < 0 || feed.classList.contains("is-picking")) return;
+    const top = slideTop(feed, slides[pinnedSlide]);
+    if (Math.abs(feed.scrollTop - top) > 2) feed.scrollTo({top, behavior:"instant"});
+  }, {passive:true});
+  const io = new IntersectionObserver(entries => {
+    const feedBounds = feed.getBoundingClientRect();
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      const slideBounds = entry.target.getBoundingClientRect();
+      const overlap = Math.min(feedBounds.bottom, slideBounds.bottom) - Math.max(feedBounds.top, slideBounds.top);
+      if (overlap > slideBounds.height * .6) activate(Number(entry.target.dataset.i));
+    }
+  }, {root:feed, threshold:[.6]});
+  slides.forEach(s=>io.observe(s));
+  feed.addEventListener("click",e=>{if(e.target.closest(".slide"))togglePlay()});
+  $("#chips").addEventListener("click",e=>{const c=e.target.closest(".chip");if(!c)return;const i=items.findIndex(x=>x.group===c.dataset.cat);go(i,true)});
+  updateAll();
+}
+
+function slideTop(feed, slide) {
+  return feed.scrollTop + slide.getBoundingClientRect().top - feed.getBoundingClientRect().top;
+}
+
+function go(i, instant) {
+  i = Math.max(0, Math.min(items.length - 1, i));
+  const slide = slides[i], feed = $("#feed");
+  if (!slide) return;
+  reviewInteracted = true;
+  const fast = instant || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // Ignore leftover touch momentum after a direct jump, until the next feed gesture.
+  pinnedSlide = fast ? i : -1;
+  const top = slideTop(feed, slide);
+  feed.scrollTo({top, behavior:fast ? "instant" : "smooth"});
+  if (fast) activate(i);
+}
+
+function activate(i){
+  if(i===cur || (pinnedSlide >= 0 && i !== pinnedSlide))return;cur=i;
+  loadActiveFeedback();
+  const it=items[i],slide=slides[i];
+  clipCache.prioritise([it.id,items[i+1]?.id]);
+  if(it.kind==="image"){pool.forEach(p=>{p.pause();p.classList.remove("on")});const nx=items[i+1];if(nx&&nx.kind!=="image"){const o=pool[1-act];bindClip(o,nx.id,false)}
+    for(let k=i+1;k<=i+3&&k<slides.length;k++){const im=slides[k].querySelector("img");if(im.loading==="lazy")im.loading="eager"}
+    updateRail();updateChips();return}
+  if(pool[1-act].dataset.id===it.id)act=1-act;
+  const v=pool[act];
+  pool[1-act].pause();pool[1-act].classList.remove("on");
+  bindClip(v,it.id,true);
+  slide.insertBefore(v,slide.querySelector(".shade"));
+  v.muted=muted;v.playbackRate=v.defaultPlaybackRate;v.currentTime=0;
+  const show=()=>{if(v===pool[act]&&v.dataset.id===items[cur].id)v.classList.add("on")};
+  if(v.readyState>=2)show();
+  ["loadeddata","playing","timeupdate"].forEach(ev=>v.addEventListener(ev,show,{once:true}));
+  v.play().catch(()=>{});
+  slide.querySelector(".paused").classList.remove("show");
+  const nx=items[i+1],other=pool[1-act];
+  if(nx&&nx.kind!=="image")bindClip(other,nx.id,false);
+  for(let k=i+1;k<=i+3&&k<slides.length;k++){const im=slides[k].querySelector("img");if(im.loading==="lazy")im.loading="eager"}
+  updateRail();updateChips();
+}
+
+function curVideo(){return items[cur]&&items[cur].kind==="image"?null:pool[act]}
+function togglePlay(){const v=curVideo();if(!v)return;const p=slides[cur].querySelector(".paused");if(v.paused){v.play().catch(()=>{});p.classList.remove("show")}else{v.pause();p.classList.add("show")}}
+
+function setMuted(m){muted=m;pool.forEach(v=>{v.muted=m});$("#soundIcon").innerHTML=m?ICON_OFF:ICON_ON;$("#soundLbl").textContent=m?"Muted":"Sound";const v=curVideo();if(v&&v.paused===false)v.play().catch(()=>{});
+  if(!m)pool.forEach(v=>{if(v!==curVideo()){const p=v.play();if(p)p.then(()=>v.pause()).catch(()=>{})}})}
+
+function cast(v){
+  const it=items[cur];if(acceptedView||!it)return;
+  const prev=vote(it.id),next=prev===v?"":v;
+  if(next)state.votes[it.id]={v:next,t:Date.now()};else state.votes[it.id]={v:"",t:Date.now()};
+  persist();queueSync();updateAll();
+  if(navigator.vibrate)navigator.vibrate(next==="D"?[12,30,12]:next==="S"?[10,20,10,20,25]:12);
+  if(!next){toast("Vote cleared");return}
+  const st=slides[cur].querySelector(".stamp");st.className="stamp "+({K:"k",D:"d",S:"s"}[next]);st.firstElementChild.textContent={K:"KEEP",D:"DELETE",S:"★ SUPER"}[next];void st.offsetWidth;st.classList.add("go");
+  const here=cur;setTimeout(()=>{if(cur===here&&here<items.length-1)go(here+1)},430);
+}
+
+function counts(){let k=0,d=0,s=0;items.forEach(x=>{const v=vote(x.id);if(v==="K")k++;else if(v==="S"){s++;k++}else if(v==="D")d++});return{k,d,s,u:items.length-k-d}}
+function updateRail(){const v=vote(items[cur]?.id);$("#keepBtn").setAttribute("aria-pressed",v==="K");$("#supBtn").setAttribute("aria-pressed",v==="S");$("#delBtn").setAttribute("aria-pressed",v==="D")}
+function updateChips(){const c=items[cur]?.group;let active=null;document.querySelectorAll(".chip").forEach(ch=>{const on=ch.dataset.cat===c;ch.setAttribute("aria-current",on);if(on)active=ch;const all=items.filter(x=>x.group===ch.dataset.cat),done=all.filter(x=>vote(x.id)).length;ch.querySelector("small").textContent=done+"/"+all.length;ch.classList.toggle("done",done===all.length)});
+  if(active){const box=$("#chips"),l=active.offsetLeft-14;if(l<box.scrollLeft||active.offsetLeft+active.offsetWidth>box.scrollLeft+box.clientWidth)box.scrollTo({left:l,behavior:"smooth"})}}
+function updateAll(){const c=counts();$("#doneN").textContent=c.k+c.d;$("#barFill").style.width=(items.length?(c.k+c.d)/items.length*100:0)+"%";
+  slides.forEach((s,i)=>{const v=vote(items[i].id),b=s.querySelector("[data-badge]");b.className="badge"+({K:" k",D:" d",S:" s"}[v]||"");b.textContent={K:"KEPT",D:"DELETED",S:"★ SUPERLIKED"}[v]||""});
+  updateRail();updateChips();if($("#sheet").classList.contains("open"))renderSheet()}
+
+function renderSheet(){const c=counts();$("#sS").textContent=c.s;$("#sK").textContent=c.k-c.s;$("#sD").textContent=c.d;$("#sU").textContent=c.u;
+  $("#list").innerHTML=order.filter(cat=>items.some(x=>x.group===cat)).map(cat=>{const all=items.filter(x=>x.group===cat),kept=all.filter(x=>/[KS]/.test(vote(x.id))).length,sup=all.filter(x=>vote(x.id)==="S").length;
+    return `<div class="grp" data-group="${esc(cat)}"><h3>${esc(cats[cat])}<span>${sup?"★ "+sup+" · ":""}${kept} kept of ${all.length}</span></h3><div class="thumbs">${all.map(x=>{const v=vote(x.id);return `<button class="th ${({K:"k",D:"d",S:"s"}[v])||"u"}" data-id="${esc(x.id)}" data-label="${esc([x.title||cats[cat],...(x.meta||[]),x.tag].filter(Boolean).join(", "))}"><img src="thumbs/${esc(x.id)}.jpg" alt="" loading="lazy"><span class="tile-feedback" aria-hidden="true" hidden><span class="tile-note" hidden>Note</span><span class="tile-colour" hidden>Colour</span></span><i>${esc(x.short||"")}${({K:" ✓",D:" ✕",S:" ★"}[v])||""}</i></button>`}).join("")}</div></div>`}).join("")+
+  `<div class="row">${acceptedView?"":`<input class="name" id="name" placeholder="Your name (optional)" aria-label="Your name" value="${esc(state.name||"")}"><button class="btn solid" id="syncNow">Save now</button>`}<button class="btn" id="copy">Copy list</button></div>
+   <textarea class="fallback" id="fb" hidden readonly aria-label="Your picks as text"></textarea>
+   <p class="help review-only">Tap Superlike, Keep or Delete and it moves on. Super is for your favourites: it also counts as a keep. Tap the same button again to clear it. Scroll back any time to change a vote. Votes save to this link automatically.<br>On a laptop: <kbd>↑</kbd> <kbd>↓</kbd> move, <kbd>S</kbd> super, <kbd>K</kbd> keep, <kbd>D</kbd> delete, <kbd>Space</kbd> pause, <kbd>M</kbd> sound.</p>`;
+  pickFeedback.disconnect();
+  for (const tile of $("#list").querySelectorAll(".th")) {
+    updateTileFeedback(tile);
+    pickFeedback.observe(tile);
+  }
+  $("#name")?.addEventListener("input",e=>{state.name=e.target.value;persist();queueSync()});
+  $("#syncNow")?.addEventListener("click",()=>sync(true));
+  $("#copy").addEventListener("click",copyList);}
+function openSheet(open, destination) {
+  const sheet = $("#sheet"), opener = $("#openSheet"), feed = $("#feed");
+  if (open === sheet.classList.contains("open")) return;
+  sheet.classList.toggle("open", open);
+  $("#scrim").classList.toggle("open", open);
+  opener.setAttribute("aria-expanded", open);
+  sheet.inert = !open;
+  sheet.setAttribute("aria-hidden", !open);
+  if (open) {
+    reviewInteracted = true;
+    const position = feed.scrollTop;
+    feed.classList.add("is-picking");
+    feed.scrollTo({top:position, behavior:"instant"});
+    renderSheet();
+    $("#closeSheet").focus({preventScroll:true});
+    return;
+  }
+
+  pickFeedback.disconnect();
+  if (sheet.contains(document.activeElement) || document.activeElement === document.body) {
+    opener.focus({preventScroll:true});
+  }
+  // Finish the thumbnail jump while touch momentum and scroll snapping are stopped.
+  const index = destination ?? Math.round(feed.scrollTop / Math.max(1, feed.clientHeight));
+  go(index, true);
+  feed.classList.remove("is-picking");
+}
+$("#openSheet").onclick = () => openSheet(true);
+$("#closeSheet").onclick = () => openSheet(false);
+$("#scrim").onclick = () => openSheet(false);
+$("#list").addEventListener("click", event => {
+  const tile = event.target.closest(".th");
+  if (!tile) return;
+  const index = items.findIndex(item => item.id === tile.dataset.id);
+  if (index >= 0) openSheet(false, index);
+});
+
+function listText(){return [feedTitle+", "+(state.name||"Paul"),...order.flatMap(cat=>{const all=items.filter(x=>x.group===cat);return ["",cats[cat]+":",...all.map(x=>`  ${({K:"KEEP  ",D:"DELETE",S:"SUPER "}[vote(x.id)])||"  -   "} ${x.id}`)]})].join("\n")}
+function copyList(){const t=listText();const fb=$("#fb");const done=()=>toast("Copied");if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,()=>{fb.hidden=false;fb.value=t;fb.select()})}else{fb.hidden=false;fb.value=t;fb.select()}}
+
+/* sync: merge per-clip by newest timestamp, so phone and laptop can both vote */
+function setSync(kind,txt){const d=$("#syncDot");if(!d)return;d.className="dot "+kind;$("#syncTxt").textContent=txt}
+function scheduleVoteSync(delay) {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => sync(false), delay);
+}
+function queueSync() {
+  dirty = true;
+  voteRevision++;
+  setSync("busy", "Saving…");
+  scheduleVoteSync(1500);
+}
+function merge(remote){let changed=false;const rv=(remote&&remote.votes)||{};for(const id in rv){const l=state.votes[id];if(!l||(rv[id].t||0)>(l.t||0)){state.votes[id]=rv[id];changed=true}}if(!state.name&&remote&&remote.name)state.name=remote.name;return changed}
+async function readRemote(){const r=await fetch(CONFIG.store+"?t="+Date.now(),{cache:"no-store"});if(!r.ok)throw Error("read "+r.status);const txt=await r.text();try{return JSON.parse(txt)}catch(e){return null}}
+function sync(manual) {
+  if (acceptedView) return Promise.resolve(false);
+  if (!HAS_CFG || !CONFIG.store) {
+    setSync("", "Saved on this device");
+    return Promise.resolve(false);
+  }
+  if (syncTask) return syncTask;
+  clearTimeout(syncTimer);
+  setSync("busy", "Saving…");
+  syncTask = (async () => {
+    try {
+      const remote = await readRemote();
+      if (remote === null || typeof remote !== "object") throw Error("store unreadable");
+      if (merge(remote)) updateAll();
+      const revision = voteRevision;
+      const body = {votes:state.votes,name:state.name||remote.name||"",ts:new Date().toISOString(),clips:items.length};
+      const response = await fetch(CONFIG.store, {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)
+      });
+      if (!response.ok) throw Error("write "+response.status);
+      persist();
+      dirty = revision !== voteRevision;
+      if (dirty) scheduleVoteSync(1500);
+      else {
+        setSync("ok", "Saved to the link " + new Date().toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}));
+        if (manual) toast("Saved");
+      }
+      return true;
+    } catch {
+      setSync("err", "Not saved online yet. Kept on this device, will retry.");
+      scheduleVoteSync(8000);
+      return false;
+    } finally {
+      syncTask = null;
+    }
+  })();
+  return syncTask;
+}
+
+viewToggle.addEventListener("click", async event => {
+  if (acceptedView || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || (!dirty && !syncTask)) return;
+  event.preventDefault();
+  if (viewToggle.getAttribute("aria-busy") === "true") return;
+  viewToggle.setAttribute("aria-busy", "true");
+  toast("Saving votes…");
+  while (dirty || syncTask) {
+    if (!await (syncTask || sync(false))) {
+      viewToggle.removeAttribute("aria-busy");
+      toast("Votes haven’t synced. Try again in a moment.");
+      return;
+    }
+  }
+  location.assign(viewToggle.href);
+});
+
+$("#supBtn").onclick=()=>cast("S");$("#keepBtn").onclick=()=>cast("K");$("#delBtn").onclick=()=>cast("D");$("#soundBtn").onclick=()=>setMuted(!muted);
+document.addEventListener("keydown",e=>{if(noteDialog.open||!slides.length)return;const k=e.key.toLowerCase();if($("#sheet").classList.contains("open")){if(k==="escape")openSheet(false);return}if(e.target.matches("input,textarea")||(k===" "&&e.target.matches("button")))return;
+  if(k==="arrowdown"||k==="j"){e.preventDefault();go(cur+1)}else if(k==="arrowup"){e.preventDefault();go(cur-1)}
+  else if(k==="s")cast("S");else if(k==="k")cast("K");else if(k==="d"||k==="backspace")cast("D");else if(k===" "){e.preventDefault();togglePlay()}else if(k==="m")setMuted(!muted);else if(k==="escape")openSheet(false)});
+document.addEventListener("visibilitychange", () => {
+  const video = curVideo();
+  if (document.hidden) {
+    if (video) video.pause();
+    if (dirty) sync(false);
+    return;
+  }
+  feedback.flush();
+  loadActiveFeedback(true);
+  if (video && !noteDialog.open && !slides[cur].querySelector(".paused.show")) video.play().catch(() => {});
+});
+$("#soundIcon").innerHTML=ICON_OFF;$("#soundLbl").textContent="Muted";
+
+function showFeedMessage(message, retry = false) {
+  const feed = $("#feed"), panel = document.createElement("div"), text = document.createElement("p");
+  panel.className = "feed-message";
+  text.textContent = message;
+  panel.append(text);
+  if (retry) {
+    const link = document.createElement("a");
+    link.className = "btn";
+    link.href = location.href;
+    link.textContent = "Try again";
+    panel.append(link);
+  }
+  feed.replaceChildren(panel);
+  $("#openSheet").disabled = true;
+}
+
+const voteLoad = HAS_CFG && CONFIG.store
+  ? readRemote().then(remote => ({remote}), error => ({error}))
+  : Promise.resolve({remote:null});
+if (acceptedView) showFeedMessage("Loading accepted clips…");
+
+fetch("feed.json?v=1796482864",{cache:"no-store"}).then(response => {
+  if (!response.ok) throw Error("feed " + response.status);
+  return response.json();
+}).then(async data => {
+  cats=data.groups;order=data.order;feedTitle=data.title||"Review";
+  const rate=Number(data.playbackRate??1);
+  for (const video of pool) {
+    video.defaultPlaybackRate=video.playbackRate=Number.isFinite(rate)&&rate>=0.5&&rate<=2?rate:1;
+    video.preservesPitch=true;
+    if ("webkitPreservesPitch" in video) video.webkitPreservesPitch=true;
+  }
+  document.title = acceptedView ? feedTitle + " · Accepted" : feedTitle;
+  $("#brand").innerHTML = esc(feedTitle) + (acceptedView ? " <span>Accepted</span>" : data.subtitle ? " <span>"+esc(data.subtitle)+"</span>" : "");
+  if(data.ratio)document.documentElement.style.setProperty("--ar",data.ratio);
+
+  if (acceptedView) {
+    const {remote} = await voteLoad;
+    if (!remote?.votes || typeof remote.votes !== "object" || Array.isArray(remote.votes)) {
+      showFeedMessage("Couldn’t load the accepted clips.", true);
+      return;
+    }
+    acceptedVotes = remote.votes;
+    items = data.items.filter(item => vote(item.id)==="K" || vote(item.id)==="S");
+    if (!items.length) {
+      showFeedMessage("No accepted clips yet.");
+      return;
+    }
+    $("#openSheet").disabled = false;
+    setSync("ok", "Synced picks");
+    clipCache.start(items, 0);
+    build();
+    return;
+  }
+
+  items = data.items;
+  clipCache.start(items, Math.max(0, items.findIndex(item => !vote(item.id))));
+  build();
+  if (!HAS_CFG || !CONFIG.store) {
+    setSync("", "Saved on this device only. Use Copy list to send your picks.");
+  } else {
+    const {remote} = await voteLoad;
+    if (remote) {
+      if (merge(remote)) { persist(); updateAll(); }
+      setSync("ok", "Saved to the link");
+    } else setSync("err", "Offline. Votes keep on this device.");
+  }
+  if (!reviewInteracted && cur <= 0) {
+    const first=items.findIndex(item=>!vote(item.id));
+    if(first>0){go(first,true);toast("Picked up where you left off")}
+    else if(cur<0) activate(0);
+  }
+}).catch(()=>showFeedMessage("The feed did not load.", true));
+</script>
+</body>
+</html>
