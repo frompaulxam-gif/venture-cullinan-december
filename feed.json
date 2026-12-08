@@ -12,6 +12,22 @@
   ],
   "items": [
     {
+      "id": "beige-05-g40-v6",
+      "group": "cullinan",
+      "title": "Cullinan boot opening",
+      "tag": "Version 6",
+      "meta": [
+        "Shot 05",
+        "Dreamina G40"
+      ],
+      "short": "05",
+      "kind": "video",
+      "w": 1080,
+      "h": 1920,
+      "dur": 4.5,
+      "audio": false
+    },
+    {
       "id": "beige-05-g36-v4",
       "group": "cullinan",
       "title": "Cullinan boot opening",
