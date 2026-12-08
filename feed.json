@@ -140,6 +140,22 @@
       "audio": false
     },
     {
+      "id": "beige-25-g37-v6",
+      "group": "garage",
+      "title": "Side-on garage walk",
+      "tag": "Version 6",
+      "meta": [
+        "Shot 25",
+        "Dreamina G37"
+      ],
+      "short": "25",
+      "kind": "video",
+      "w": 1080,
+      "h": 1920,
+      "dur": 6.208333,
+      "audio": false
+    },
+    {
       "id": "beige-25-g34-v5",
       "group": "garage",
       "title": "Side-on garage walk",
